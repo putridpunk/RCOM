@@ -28,6 +28,7 @@
 #include <string.h>
 #include <strings.h>
 #include <sys/socket.h>
+#include <sys/time.h>
 #include <sys/types.h>
 #include <unistd.h>
 
@@ -82,7 +83,8 @@ static int copy_string(char *destination, size_t destination_size,
     return 0;
 }
 
-static int hex_value(int c) {    if (c >= '0' && c <= '9')
+static int hex_value(int c) {
+    if (c >= '0' && c <= '9')
         return c - '0';
     if (c >= 'a' && c <= 'f')
         return c - 'a' + 10;
@@ -289,6 +291,15 @@ static int tcp_connect(const char *host, int port, char *err,
             continue;
         }
 
+        {
+            struct timeval timeout = {30, 0};
+
+            setsockopt(sockfd, SOL_SOCKET, SO_RCVTIMEO, &timeout,
+                       sizeof(timeout));
+            setsockopt(sockfd, SOL_SOCKET, SO_SNDTIMEO, &timeout,
+                       sizeof(timeout));
+        }
+
         if (connect(sockfd, entry->ai_addr, entry->ai_addrlen) == 0) {
             printf("Connected to %s (%s) port %d\n", host, ip, port);
             break;
@@ -349,6 +360,11 @@ static int ftp_command(int sockfd, bool secret, const char *fmt, ...) {
         return -1;
     }
 
+    if (strpbrk(command, "\r\n") != NULL) {
+        fprintf(stderr, "error: FTP command contains control characters\n");
+        return -1;
+    }
+
     printf("C: %s\n", secret ? "PASS ****" : command);
     fflush(stdout);
 
@@ -375,7 +391,7 @@ static int read_line(int sockfd, char *buffer, size_t size) {
 
         if (n == 0) {
             buffer[used] = '\0';
-            return used == 0 ? 0 : (int)used;
+            return used == 0 ? -1 : (int)used;
         }
         if (n < 0) {
             if (errno == EINTR)
@@ -420,7 +436,7 @@ static int ftp_read_response(int sockfd, int *code, char *text,
     for (;;) {
         int length = read_line(sockfd, line, sizeof(line));
 
-        if (length <= 0)
+        if (length < 0)
             return -1;
 
         if (first_code < 0) {
@@ -639,16 +655,6 @@ static int ftp_download(const ftp_url_t *url) {
     snprintf(remote_file, sizeof(remote_file), "%s",
              directory_changed ? filename : url->path);
 
-    printf("\n--- Local file ---\n");
-    output = fopen(local_file, "wb");
-    if (output == NULL) {
-        fprintf(stderr, "error: cannot create '%s': %s\n", local_file,
-                strerror(errno));
-        goto cleanup;
-    }
-    file_created = true;
-    printf("Saving to %s\n", local_file);
-
     printf("\n--- Passive mode ---\n");
     if (ftp_command(control, false, "PASV") < 0)
         goto cleanup;
@@ -671,6 +677,16 @@ static int ftp_download(const ftp_url_t *url) {
         goto cleanup;
     if (ftp_expect(control, "RETR", 150, 125, response, sizeof(response)) < 0)
         goto cleanup;
+
+    printf("\n--- Local file ---\n");
+    output = fopen(local_file, "wb");
+    if (output == NULL) {
+        fprintf(stderr, "error: cannot create '%s': %s\n", local_file,
+                strerror(errno));
+        goto cleanup;
+    }
+    file_created = true;
+    printf("Saving to %s\n", local_file);
 
     for (;;) {
         ssize_t n = recv(data, buffer, sizeof(buffer), 0);
