@@ -13,8 +13,16 @@ This part covers the **first class** of Lab 2:
 - URL parsing;
 - the single download use case (connect, login, passive mode, `RETR`, save).
 
-Part 2 (network configuration experiments 1–6) is **not** implemented here;
-it is performed on the laboratory bench.
+Part 2 (network configuration experiments) is laboratory bench work, so it
+has no code here. Experiments 1–3 are documented in `exp1/`, `exp2/` and
+`exp3/` (a Portuguese report plus the captures of each one); experiments 4–6
+are not in the repository yet.
+
+| Experiment | Topic |
+| ---------- | ----- |
+| 1 | Configure an IP network: addressing, routing table, ARP and ICMP (`ping`) |
+| 2 | Two bridges on the MikroTik switch: separate broadcast domains |
+| 3 | Linux router (tux94) between the two subnets: static routes, forwarding, ARP/ICMP per hop |
 
 ## Files
 
@@ -24,6 +32,7 @@ it is performed on the laboratory bench.
 | `Makefile` | Builds the `download` executable |
 | `clientTCP.c` | Course-provided TCP example (unchanged) |
 | `getip.c` | Course-provided name-resolution example (unchanged) |
+| `exp1/`, `exp2/`, `exp3/` | Part 2 experiment reports (`experienciaN.md`), `.pcap` captures and screenshots |
 | `docs/` | Local copies of the lab guide and Beej's Guide (ignored by Git) |
 
 ## Build
@@ -141,8 +150,13 @@ Failures identify the phase in which they occurred, for example:
 - `RETR failed`
 - `transfer completion failed`
 
-If a transfer fails after the local file was created, the partial file is
-removed.
+The local file is only created after the server accepts `RETR` (reply 150 or
+125), so a refused request never overwrites an existing file. If a transfer
+fails after the file was created, the partial file is removed.
+
+Commands containing CR or LF are rejected (this prevents FTP command injection
+through `%0D%0A` in the URL path), and every socket has a 30 s send/receive
+timeout.
 
 ## Limitations
 
