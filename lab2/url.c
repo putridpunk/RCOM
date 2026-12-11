@@ -50,11 +50,14 @@ int parse_url(const char *url, struct Url *u)
     colon = strchr(host, ':');
     if (colon != NULL) {
         *colon = '\0';
-        u->port = atoi(colon + 1);
-        if (u->port < 1 || u->port > 65535) {
+        char *end;
+        long port = strtol(colon + 1, &end, 10);
+
+        if (colon[1] == '\0' || *end != '\0' || port < 1 || port > 65535) {
             fprintf(stderr, "Error: invalid port\n");
             return -1;
         }
+        u->port = (int)port;
     }
     if (host[0] == '\0') {
         fprintf(stderr, "Error: URL has no host\n");

@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <sys/time.h>
 #include <unistd.h>
 
 /* Resolve host and connect. Returns the socket fd, or -1. */
@@ -15,6 +16,7 @@ int connect_server(const char *host, int port)
 {
     struct hostent *h = gethostbyname(host);
     struct sockaddr_in addr;
+    struct timeval timeout = {30, 0};
     int fd;
 
     if (h == NULL || h->h_addr_list == NULL ||
@@ -32,6 +34,8 @@ int connect_server(const char *host, int port)
         perror("socket");
         return -1;
     }
+    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
+    setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout));
     if (connect(fd, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
         perror("connect");
         close(fd);
@@ -57,8 +61,8 @@ int send_command(int fd, const char *format, ...)
     }
     printf("C: %s\n", buf);
     memcpy(buf + len, "\r\n", 2);
-    if (write(fd, buf, len + 2) != len + 2) {
-        perror("write");
+    if (send(fd, buf, len + 2, MSG_NOSIGNAL) != len + 2) {
+        perror("send");
         return -1;
     }
     return 0;
