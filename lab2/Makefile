@@ -1,14 +1,9 @@
-CC      ?= cc
-CFLAGS  ?= -Wall -Wextra -O2 -std=c99
-TARGET   = download
-SOURCES  = download.c
+all: download
 
-.PHONY: all clean
-
-all: $(TARGET)
-
-$(TARGET): $(SOURCES)
-	$(CC) $(CFLAGS) -o $@ $(SOURCES)
+download: download.c ftp.c url.c
+	cc -Wall -Wextra -o download download.c ftp.c url.c
 
 clean:
-	rm -f $(TARGET) *.o
+	rm -f download
+
+.PHONY: all clean
