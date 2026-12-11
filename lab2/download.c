@@ -18,7 +18,7 @@ int main(int argc, char *argv[])
     char buffer[BUFFER_SIZE];
     char ip[64];
     char *filename;
-    char *p;
+    char *start;
     int control, data, code, received, port;
     int h1, h2, h3, h4, p1, p2;
     long total = 0;
@@ -76,13 +76,16 @@ int main(int argc, char *argv[])
         fprintf(stderr, "Error: expected 227, got %d\n", code);
         return 1;
     }
-    p = strchr(reply, '(');
-    if (p == NULL ||
-        sscanf(p, "(%d,%d,%d,%d,%d,%d)", &h1, &h2, &h3, &h4, &p1, &p2) != 6) {
+    start = strchr(reply, '(');
+    if (start == NULL ||
+        sscanf(start, "(%d,%d,%d,%d,%d,%d)",
+               &h1, &h2, &h3, &h4, &p1, &p2) != 6 ||
+        h1 < 0 || h1 > 255 || h2 < 0 || h2 > 255 || h3 < 0 || h3 > 255 ||
+        h4 < 0 || h4 > 255 || p1 < 0 || p1 > 255 || p2 < 0 || p2 > 255) {
         fprintf(stderr, "Error: invalid PASV reply: %s\n", reply);
         return 1;
     }
-    sprintf(ip, "%d.%d.%d.%d", h1, h2, h3, h4);
+    snprintf(ip, sizeof(ip), "%d.%d.%d.%d", h1, h2, h3, h4);
     port = p1 * 256 + p2;
     printf("Data server: %s port %d\n", ip, port);
 

@@ -17,7 +17,8 @@ int connect_server(const char *host, int port)
     struct sockaddr_in addr;
     int fd;
 
-    if (h == NULL) {
+    if (h == NULL || h->h_addr_list == NULL ||
+        h->h_addr_list[0] == NULL) {
         fprintf(stderr, "Error: cannot resolve %s\n", host);
         return -1;
     }
