@@ -17,8 +17,11 @@ int main(int argc, char *argv[])
     char reply[BUFFER_SIZE];
     char buffer[BUFFER_SIZE];
     char ip[64];
+    char dir[512];
     char *filename;
+    char *slash;
     char *start;
+    const char *remote;
     int control, data, code, received, port;
     int h1, h2, h3, h4, p1, p2;
     long total = 0;
@@ -31,6 +34,13 @@ int main(int argc, char *argv[])
     }
     if (parse_url(argv[1], &url) < 0)
         return 1;
+
+    slash = strrchr(url.path, '/');
+    filename = slash != NULL ? slash + 1 : url.path;
+    if (filename[0] == '\0') {
+        fprintf(stderr, "Error: URL has no file name\n");
+        return 1;
+    }
 
     printf("Host: %s\nPort: %d\nUser: %s\nPath: %s\n",
            url.host, url.port, url.user, url.path);
@@ -69,6 +79,22 @@ int main(int argc, char *argv[])
         return 1;
     }
 
+    /* Enter the directory first; fall back to the full path in RETR. */
+    remote = url.path;
+    if (slash != NULL && slash != url.path) {
+        snprintf(dir, sizeof(dir), "%.*s", (int)(slash - url.path), url.path);
+        if (send_command(control, "CWD %s", dir) < 0)
+            return 1;
+        code = recv_reply(control, reply);
+        if (code != 250 && dir[0] != '/') {
+            if (send_command(control, "CWD /%s", dir) < 0)
+                return 1;
+            code = recv_reply(control, reply);
+        }
+        if (code == 250)
+            remote = filename;
+    }
+
     if (send_command(control, "PASV") < 0)
         return 1;
     code = recv_reply(control, reply);
@@ -93,7 +119,7 @@ int main(int argc, char *argv[])
     if (data < 0)
         return 1;
 
-    if (send_command(control, "RETR %s", url.path) < 0)
+    if (send_command(control, "RETR %s", remote) < 0)
         return 1;
     code = recv_reply(control, reply);
     if (code != 150 && code != 125) {
@@ -101,12 +127,6 @@ int main(int argc, char *argv[])
         return 1;
     }
 
-    filename = strrchr(url.path, '/');
-    filename = filename != NULL ? filename + 1 : url.path;
-    if (filename[0] == '\0') {
-        fprintf(stderr, "Error: URL has no file name\n");
-        return 1;
-    }
     file = fopen(filename, "wb");
     if (file == NULL) {
         perror("fopen");
@@ -129,7 +149,11 @@ int main(int argc, char *argv[])
         remove(filename);
         return 1;
     }
-    fclose(file);
+    if (fclose(file) != 0) {
+        perror("fclose");
+        remove(filename);
+        return 1;
+    }
     close(data);
 
     code = recv_reply(control, reply);
