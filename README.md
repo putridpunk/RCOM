@@ -8,7 +8,7 @@ The repository contains the two RCOM lab assignments:
   (framing, error control, retransmissions) and a simple **application
   protocol** (control and data packets) built on top of it.
 - **Lab 2** — a simple **FTP download client** (Part 1) and the network
-  configuration and analysis experiments (Part 2).
+  configuration and analysis experiments (Part 2, experiments 1–4 documented).
 
 > Both labs use POSIX APIs (and Lab 1 also uses `termios`, `alarm(2)`/`SIGALRM`
 > and `socat`), so they only run on Linux, macOS or WSL — not on native
@@ -19,6 +19,7 @@ The repository contains the two RCOM lab assignments:
 ```
 .
 ├── README.md
+├── AGENTS.md           # instructions for AI coding agents
 ├── lab1/
 │   ├── src/            # implementation (link layer + application)
 │   │   ├── main.c             # argument parsing (do not change)
@@ -29,15 +30,19 @@ The repository contains the two RCOM lab assignments:
 │   │   └── alarm_sigaction.c/.h    # timeouts via alarm(2)
 │   ├── cable/cable.c   # virtual cable (do not change)
 │   ├── tests/selftest.c # tests for the framing helpers
+│   ├── relatorio/      # Lab 1 report (Lab1_Report.html / .pdf)
 │   ├── Makefile        # build and run targets (do not change)
 │   ├── penguin.gif     # sample file
 │   └── README.txt      # original lab assignment
 └── lab2/
-    ├── download.c      # FTP download client (Part 1)
-    ├── clientTCP.c     # course-provided TCP example (do not change)
-    ├── getip.c         # course-provided DNS example (do not change)
+    ├── download.c      # main: FTP session (login, CWD, PASV, RETR, save)
+    ├── ftp.c/.h        # sockets and control-connection helpers
+    ├── url.c/.h        # ftp:// URL parsing
     ├── Makefile        # builds ./download
-    ├── README.md       # Lab 2 build/run and architecture notes
+    ├── exp1/           # Experiment 1: IP network (report + .pcap captures)
+    ├── exp2/           # Experiment 2: two bridges (report, captures, screenshots)
+    ├── exp3/           # Experiment 3: Linux router (report + .pcap captures)
+    ├── exp4/           # Experiment 4: commercial router and NAT (report + captures)
     └── docs/           # local course PDFs (ignored by Git)
 ```
 
@@ -158,14 +163,25 @@ gcc -Wall -Wextra -I src src/frame.c tests/selftest.c -o tests/selftest
 
 ## Lab 2 — FTP download client
 
-Only the **first class** of Lab 2 is implemented here: Part 1, the download
-application. Part 2 (network configuration experiments 1–6) is laboratory
-bench work and is not part of this code.
+Lab 2 has two parts:
 
-`lab2/download.c` implements the Part 1 download application: it parses an
-`ftp://` URL, resolves the host, logs in, enters passive mode and retrieves a
-single file into the current directory. The course-provided `clientTCP.c` and
-`getip.c` remain unchanged as reference examples.
+- **Part 1** — the FTP download application (`lab2/download.c`).
+- **Part 2** — network configuration experiments, done on the laboratory bench.
+  Experiments 1–4 are documented under `lab2/exp1` to `lab2/exp4` (each with a
+  Portuguese report and the Wireshark/tcpdump captures). Experiments 5–6 are
+  not in the repository yet.
+
+| Experiment | Topic |
+| ---------- | ----- |
+| 1 | Configure an IP network: addressing, routing table, ARP and ICMP (`ping`) |
+| 2 | Two bridges on the MikroTik switch: separate broadcast domains |
+| 3 | Linux router (tux94) between the two subnets: static routes, forwarding, ARP/ICMP per hop |
+| 4 | Commercial MikroTik router and NAT, with and without ICMP redirects |
+
+The Part 1 client parses an `ftp://` URL (`url.c`), resolves the host and talks
+to the server over the control connection (`ftp.c`), then logs in, enters the
+directory with `CWD`, enters passive mode and retrieves a single file into the
+current directory (`download.c`). Every socket has a 30 s timeout.
 
 ### Current state
 
@@ -177,8 +193,8 @@ single file into the current directory. The course-provided `clientTCP.c` and
   `ftp://ftp.up.pt/pub/debian/README` (1198 bytes).
 - **Pending:** the NetLab server tests must be run inside the I322 laboratory
   network with the bench configured for experiment 6.
-- **Not started:** Lab 2 Part 2 (network configuration and analysis,
-  experiments 1–6).
+- **Lab 2 Part 2:** experiments 1–4 are documented with reports and captures;
+  experiments 5–6 are not in the repository yet.
 
 ```bash
 cd lab2
@@ -188,9 +204,6 @@ make
 
 Anonymous access is the default when the URL has no user information. The
 NetLab server (`ftp.netlab.fe.up.pt`) is only reachable from the lab network.
-
-See [`lab2/README.md`](lab2/README.md) for the architecture, the full URL
-syntax and the list of test URLs.
 
 The course PDFs (`lab2/docs/`) are kept locally for reference and ignored by
 Git.
